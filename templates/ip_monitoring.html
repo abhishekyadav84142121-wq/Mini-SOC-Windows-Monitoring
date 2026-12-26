@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Mini SOC - IP Activity Monitoring{% endblock %}
+
+{% block content %}
+<div class="soc-card mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h5 class="fw-bold text-white mb-1"><i class="bi bi-diagram-3-fill text-info me-2"></i>Source IP Activity Monitor</h5>
+            <div class="text-muted small">
+                Displays actual source IP addresses extracted from collected events. IPs are classified using Python's <code>ipaddress</code> module (Loopback, Private, Link-Local, Public, RFC 5737 Demo). No geolocation is invented, and IPs are not labeled malicious without verification.
+            </div>
+        </div>
+        <form method="GET" action="{{ url_for('ip_monitoring') }}" class="d-flex gap-2 align-items-center">
+            <select name="data_origin" class="form-select form-select-soc" onchange="this.form.submit()">
+                <option value="LIVE" {% if data_origin == 'LIVE' %}selected{% endif %}>Real Mode (Windows + App)</option>
+                <option value="REAL" {% if data_origin == 'REAL' %}selected{% endif %}>Real Windows Only</option>
+                <option value="APP" {% if data_origin == 'APP' %}selected{% endif %}>App Auth Only</option>
+                <option value="DEMO" {% if data_origin == 'DEMO' %}selected{% endif %}>Demo Data Only</option>
+                <option value="ALL" {% if data_origin == 'ALL' %}selected{% endif %}>All Origins (Labeled)</option>
+            </select>
+        </form>
+    </div>
+</div>
+
+<!-- IP ACTIVITY TABLE -->
+<div class="soc-card">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div class="fw-bold text-white">
+            <i class="bi bi-hdd-network text-info me-2"></i>Observed Source Addresses ({{ ip_data|length }} Unique)
+        </div>
+        <button class="btn btn-sm btn-soc-secondary" onclick="window.location.reload()">
+            <i class="bi bi-arrow-clockwise"></i> Refresh
+        </button>
+    </div>
+
+    <div class="table-responsive">
+        <table class="soc-table">
+            <thead>
+                <tr>
+                    <th>Source IP Address</th>
+                    <th>Classification</th>
+                    <th>Review Status</th>
+                    <th>Total</th>
+                    <th>Failed (4625)</th>
+                    <th>Success (4624)</th>
+                    <th>Logoff (4634)</th>
+                    <th>Active Alerts</th>
+                    <th>Origins</th>
+                    <th>Last Observed</th>
+                    <th>Inspect</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ip in ip_data %}
+                    <tr>
+                        <td class="mono-cell fw-bold text-info">
+                            {{ ip.source_ip }}
+                        </td>
+                        <td>
+                            <span class="badge {{ ip.ip_badge_class }}" style="font-size: 0.68rem;" title="{{ ip.ip_description }}">
+                                {{ ip.ip_category }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if ip.review_status == 'REVIEW_RECOMMENDED' %}
+                                <span class="badge badge-risk-high">Review Recommended</span>
+                            {% elif ip.review_status == 'ELEVATED_ACTIVITY' %}
+                                <span class="badge badge-risk-medium">Elevated Activity</span>
+                            {% else %}
+                                <span class="badge badge-risk-low">Normal Observed</span>
+                            {% endif %}
+                        </td>
+                        <td class="fw-bold text-white">{{ ip.total_events }}</td>
+                        <td>
+                            {% if ip.failed_logins > 0 %}
+                                <span class="text-warning fw-bold">{{ ip.failed_logins }}</span>
+                            {% else %}
+                                <span class="text-muted">0</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="text-success">{{ ip.successful_logins or 0 }}</span>
+                        </td>
+                        <td>
+                            <span class="text-info">{{ ip.logoffs or 0 }}</span>
+                        </td>
+                        <td>
+                            {% if ip.open_alerts > 0 %}
+                                <span class="badge badge-status-open">{{ ip.open_alerts }} ACTIVE</span>
+                            {% else %}
+                                <span class="badge badge-status-resolved">NONE</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% for org in (ip.data_origins or '').split(',') %}
+                                {% if org == 'REAL' %}
+                                    <span class="badge badge-origin-real">REAL</span>
+                                {% elif org == 'APP' %}
+                                    <span class="badge badge-origin-app">APP</span>
+                                {% elif org == 'DEMO' %}
+                                    <span class="badge badge-origin-demo">DEMO</span>
+                                {% endif %}
+                            {% endfor %}
+                        </td>
+                        <td style="font-size: 0.74rem; white-space: nowrap;">{{ ip.last_seen }}</td>
+                        <td>
+                            <a href="{{ url_for('events', search=ip.source_ip, data_origin=data_origin) }}" class="btn btn-sm btn-soc-cyan py-0 px-2" style="font-size: 0.72rem;">
+                                <i class="bi bi-search"></i> Logs
+                            </a>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="11" class="text-center text-muted py-5">
+                            No source IP records observed in <b>{{ data_origin }}</b> scope.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

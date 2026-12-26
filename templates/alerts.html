@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}Mini SOC - Threat Alert Management{% endblock %}
+
+{% block content %}
+<!-- ALERT STATUS STATS ROW -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="soc-card border-indicator-red">
+            <div class="metric-header">
+                <span class="metric-title">Active Alerts</span>
+                <i class="bi bi-bell-fill text-danger fs-5"></i>
+            </div>
+            <div class="metric-value text-danger" id="alertsOpenCount">{{ open_alerts }}</div>
+            <div class="metric-subtext">Open + Investigating ({{ data_origin }} Scope)</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="soc-card border-indicator-green">
+            <div class="metric-header">
+                <span class="metric-title">Resolved Alerts</span>
+                <i class="bi bi-shield-check text-success fs-5"></i>
+            </div>
+            <div class="metric-value text-success" id="alertsResolvedCount">{{ resolved_count }}</div>
+            <div class="metric-subtext">Analyst Review Completed</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="soc-card border-indicator-cyan">
+            <div class="metric-header">
+                <span class="metric-title">Total Alerts (Scope)</span>
+                <i class="bi bi-shield-shaded text-info fs-5"></i>
+            </div>
+            <div class="metric-value text-info" id="alertsTotalCount">{{ total_alerts }}</div>
+            <div class="metric-subtext">Potential Suspicious Activity Records</div>
+        </div>
+    </div>
+</div>
+
+<!-- DISCLAIMER -->
+<div class="p-2 px-3 rounded mb-3 d-flex align-items-center gap-2" style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.3); font-size: 0.8rem; color: #cbd5e1;">
+    <i class="bi bi-info-circle-fill text-info"></i>
+    <span>Rule-based alerts indicate <b>potential suspicious activity</b> requiring analyst verification &mdash; they are not confirmed attacks. Click <b>Investigate</b> to review evidence and linked events.</span>
+</div>
+
+<!-- FILTER & SEARCH BAR -->
+<div class="soc-card mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div class="fw-bold text-white">
+            <i class="bi bi-funnel text-info me-2"></i>Alert Triage Search &amp; Filter
+        </div>
+        <span class="badge bg-dark border border-secondary text-info" id="matchedAlertsBadge">
+            Showing {{ alerts|length }} Alerts
+        </span>
+    </div>
+
+    <form method="GET" action="{{ url_for('alerts') }}" id="alertsFilterForm" class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="detail-grid-label">Keyword</label>
+            <input type="text" name="search" id="alertSearchInput" value="{{ search }}" class="form-control form-control-soc" placeholder="Rule, IP, user, reason...">
+        </div>
+        <div class="col-md-2">
+            <label class="detail-grid-label">Status</label>
+            <select name="status" id="alertStatusFilter" class="form-select form-select-soc">
+                <option value="">All Statuses</option>
+                <option value="ACTIVE" {% if status|upper == 'ACTIVE' %}selected{% endif %}>Active (Open/Investigating)</option>
+                <option value="OPEN" {% if status|upper == 'OPEN' %}selected{% endif %}>OPEN Only</option>
+                <option value="INVESTIGATING" {% if status|upper == 'INVESTIGATING' %}selected{% endif %}>INVESTIGATING Only</option>
+                <option value="RESOLVED" {% if status|upper == 'RESOLVED' %}selected{% endif %}>RESOLVED Only</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="detail-grid-label">Severity</label>
+            <select name="risk_level" id="alertRiskFilter" class="form-select form-select-soc">
+                <option value="">All Severities</option>
+                <option value="CRITICAL" {% if risk_level|upper == 'CRITICAL' %}selected{% endif %}>CRITICAL</option>
+                <option value="HIGH" {% if risk_level|upper == 'HIGH' %}selected{% endif %}>HIGH</option>
+                <option value="MEDIUM" {% if risk_level|upper == 'MEDIUM' %}selected{% endif %}>MEDIUM</option>
+                <option value="LOW" {% if risk_level|upper == 'LOW' %}selected{% endif %}>LOW</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="detail-grid-label">Data Origin</label>
+            <select name="data_origin" id="alertOriginFilter" class="form-select form-select-soc">
+                <option value="LIVE" {% if data_origin == 'LIVE' %}selected{% endif %}>Real Mode (Windows + App)</option>
+                <option value="REAL" {% if data_origin == 'REAL' %}selected{% endif %}>Real Windows Only</option>
+                <option value="APP" {% if data_origin == 'APP' %}selected{% endif %}>App Auth Only</option>
+                <option value="DEMO" {% if data_origin == 'DEMO' %}selected{% endif %}>Demo Data Only</option>
+                <option value="ALL" {% if data_origin == 'ALL' %}selected{% endif %}>All Origins (Labeled)</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-soc-cyan flex-fill">
+                <i class="bi bi-funnel-fill"></i> Filter
+            </button>
+            <a href="{{ url_for('alerts') }}" class="btn btn-soc-secondary" title="Reset Filters">
+                <i class="bi bi-arrow-counterclockwise"></i>
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- ALERTS LIST TABLE -->
+<div class="soc-card">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div class="fw-bold text-white">
+            <i class="bi bi-shield-shaded text-danger me-2"></i>Rule-Based Alerts Console
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('export_alerts_csv', status=status, risk_level=risk_level, search=search, data_origin=data_origin, rule_id=rule_id) }}" class="btn btn-sm btn-outline-info">
+                <i class="bi bi-file-earmark-spreadsheet"></i> Export Alerts CSV
+            </a>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="soc-table" id="alertsMainTable">
+            <thead>
+                <tr>
+                    <th># ID</th>
+                    <th>Rule / Alert Name</th>
+                    <th>Origin</th>
+                    <th>Source IP / User</th>
+                    <th>Timestamp</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Reason / Evidence</th>
+                    <th style="min-width: 150px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="alertsTableBody">
+                {% for a in alerts %}
+                    <tr id="alert-row-{{ a.id }}" data-status="{{ a.status }}" data-risk="{{ a.risk_level }}" data-ip="{{ a.source_ip }}">
+                        <td class="mono-cell text-muted">#{{ a.id }}</td>
+                        <td style="min-width: 190px;">
+                            <a href="{{ url_for('alert_detail', alert_id=a.id) }}" class="fw-bold text-white small text-decoration-none d-block">
+                                {{ a.alert_name }}
+                            </a>
+                            <div class="mt-1 d-flex gap-1 flex-wrap">
+                                <span class="badge bg-dark border border-secondary text-info" style="font-size: 0.64rem;">{{ a.rule_id or 'RULE' }}</span>
+                                <span class="badge bg-dark border border-secondary text-secondary" style="font-size: 0.64rem;">Events: {{ a.event_count }}</span>
+                            </div>
+                        </td>
+                        <td>
+                            {% if a.data_origin == 'REAL' %}
+                                <span class="badge badge-origin-real">REAL</span>
+                            {% elif a.data_origin == 'APP' %}
+                                <span class="badge badge-origin-app">APP</span>
+                            {% else %}
+                                <span class="badge badge-origin-demo">DEMO</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="mono-cell fw-bold text-info">{{ a.source_ip }}</div>
+                            {% if a.username %}
+                                <div class="text-muted small"><i class="bi bi-person"></i> {{ a.username }}</div>
+                            {% endif %}
+                        </td>
+                        <td style="font-size: 0.74rem; white-space: nowrap;">{{ a.timestamp }}</td>
+                        <td>
+                            {% if a.risk_level == 'CRITICAL' %}
+                                <span class="badge badge-risk-critical">CRITICAL</span>
+                            {% elif a.risk_level == 'HIGH' %}
+                                <span class="badge badge-risk-high">HIGH</span>
+                            {% elif a.risk_level == 'MEDIUM' %}
+                                <span class="badge badge-risk-medium">MEDIUM</span>
+                            {% else %}
+                                <span class="badge badge-risk-low">LOW</span>
+                            {% endif %}
+                        </td>
+                        <td class="alert-status-cell">
+                            {% if a.status == 'OPEN' %}
+                                <span class="badge badge-status-open"><i class="bi bi-record-circle"></i> OPEN</span>
+                            {% elif a.status == 'INVESTIGATING' %}
+                                <span class="badge badge-status-investigating"><i class="bi bi-search"></i> INVESTIGATING</span>
+                            {% else %}
+                                <span class="badge badge-status-resolved"><i class="bi bi-check-all"></i> RESOLVED</span>
+                            {% endif %}
+                        </td>
+                        <td style="max-width: 280px;">
+                            <div class="text-light small">{{ a.reason }}</div>
+                            {% if a.evidence %}
+                                <div class="text-muted mt-1" style="font-size: 0.71rem;"><b>Evidence:</b> {{ a.evidence[:140] }}{% if a.evidence|length > 140 %}...{% endif %}</div>
+                            {% endif %}
+                        </td>
+                        <td class="alert-action-cell">
+                            <div class="d-flex flex-column gap-1">
+                                <a href="{{ url_for('alert_detail', alert_id=a.id) }}" class="btn btn-sm btn-soc-secondary py-1" style="font-size: 0.73rem;">
+                                    <i class="bi bi-search"></i> Investigate
+                                </a>
+                                {% if a.status in ('OPEN', 'INVESTIGATING') %}
+                                    <button class="btn btn-sm btn-soc-cyan py-1" onclick="resolveAlert({{ a.id }})" style="font-size: 0.73rem;">
+                                        <i class="bi bi-check2-circle"></i> Resolve Alert
+                                    </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr id="noAlertsRow">
+                        <td colspan="9" class="text-center text-muted py-5">
+                            <i class="bi bi-shield-check fs-2 text-success d-block mb-2"></i>
+                            <div class="fw-semibold text-white">No Alerts Found</div>
+                            <div class="small text-muted mt-1">No alerts matched your filters in <b>{{ data_origin }}</b> scope.</div>
+                            <a href="{{ url_for('alerts', data_origin='ALL') }}" class="btn btn-sm btn-soc-secondary mt-3">
+                                View All Labeled Origins
+                            </a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

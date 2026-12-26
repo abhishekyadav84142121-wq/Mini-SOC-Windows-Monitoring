@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}Mini SOC - Event #{{ event.id }} Details{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <a href="{{ url_for('events') }}" class="btn btn-sm btn-soc-secondary me-2">
+            <i class="bi bi-arrow-left"></i> Back to Events
+        </a>
+        <span class="fw-bold text-white fs-5 align-middle">Security Event #{{ event.id }}</span>
+        {% if event.data_origin == 'REAL' %}
+            <span class="badge badge-origin-real ms-2">REAL WINDOWS DATA</span>
+        {% elif event.data_origin == 'APP' %}
+            <span class="badge badge-origin-app ms-2">APP AUTH LOG</span>
+        {% else %}
+            <span class="badge badge-origin-demo ms-2">DEMO DATA (SYNTHETIC)</span>
+        {% endif %}
+    </div>
+    <div>
+        {% if event.risk_level == 'CRITICAL' %}
+            <span class="badge badge-risk-critical fs-6">CRITICAL</span>
+        {% elif event.risk_level == 'HIGH' %}
+            <span class="badge badge-risk-high fs-6">HIGH</span>
+        {% elif event.risk_level == 'MEDIUM' %}
+            <span class="badge badge-risk-medium fs-6">MEDIUM</span>
+        {% else %}
+            <span class="badge badge-risk-low fs-6">LOW</span>
+        {% endif %}
+    </div>
+</div>
+
+<!-- PRIMARY FORENSIC ATTRIBUTES -->
+<div class="soc-card mb-4">
+    <h6 class="fw-bold text-info mb-3"><i class="bi bi-clipboard2-check me-2"></i>Event Metadata &amp; Extracted Attributes</h6>
+    <div class="row g-3">
+        <div class="col-md-3">
+            <div class="detail-grid-label">Event Timestamp</div>
+            <div class="detail-grid-value mono-cell">{{ event.timestamp }}</div>
+        </div>
+        <div class="col-md-3">
+            <div class="detail-grid-label">Collection Timestamp</div>
+            <div class="detail-grid-value mono-cell">{{ event.collection_timestamp or event.timestamp }}</div>
+        </div>
+        <div class="col-md-3">
+            <div class="detail-grid-label">Actual Source</div>
+            <div class="detail-grid-value">{{ event.source or 'Mini SOC Auth Log' }}</div>
+        </div>
+        {% set mv = ('', '—', '-', 'N/A', 'Local / N/A', 'Not Available', 'Unknown', 'None', None) %}
+        <div class="col-md-3">
+            <div class="detail-grid-label">Windows Event Record ID</div>
+            <div class="detail-grid-value mono-cell">{{ event.event_record_id if event.event_record_id is not none else 'Not Available' }}</div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="detail-grid-label">Windows Event ID</div>
+            <div class="detail-grid-value mono-cell">{{ event.event_id if event.event_id else 'Not Available' }}</div>
+        </div>
+        <div class="col-md-3">
+            <div class="detail-grid-label">Event Type</div>
+            <div class="detail-grid-value fw-semibold">{{ event.event_type if event.event_type not in mv else 'Not Available' }}</div>
+        </div>
+        <div class="col-md-3">
+            <div class="detail-grid-label">Status</div>
+            <div class="detail-grid-value fw-semibold">{{ event.status if event.status not in mv else 'Not Available' }}</div>
+        </div>
+        <div class="col-md-3">
+            <div class="detail-grid-label">Logon Type</div>
+            <div class="detail-grid-value">{{ event.logon_type if event.logon_type not in mv else 'Not Available' }}</div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="detail-grid-label">Username</div>
+            <div class="detail-grid-value fw-semibold text-info">{{ event.username if event.username not in mv else 'Not Available' }}</div>
+        </div>
+        <div class="col-md-3">
+            <div class="detail-grid-label">Domain</div>
+            <div class="detail-grid-value">{{ event.domain if event.domain not in mv else 'Not Available' }}</div>
+        </div>
+        <div class="col-md-3">
+            <div class="detail-grid-label">Workstation</div>
+            <div class="detail-grid-value mono-cell">{{ event.workstation if event.workstation not in mv else 'Not Available' }}</div>
+        </div>
+        <div class="col-md-3">
+            <div class="detail-grid-label">Computer Name</div>
+            <div class="detail-grid-value mono-cell">{{ event.computer_name if event.computer_name not in mv else 'Not Available' }}</div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="detail-grid-label">Source IP Address</div>
+            <div class="detail-grid-value mono-cell fw-bold text-info">
+                {{ event.source_ip if event.source_ip not in mv else 'Not Available' }}
+                <span class="badge {{ event.ip_info.badge_class }} ms-1" style="font-size: 0.65rem;">
+                    {{ event.ip_info.category }}
+                </span>
+            </div>
+            <div class="text-muted small mt-1">{{ event.ip_info.description }}</div>
+        </div>
+        <div class="col-md-4">
+            <div class="detail-grid-label">Channel / Endpoint</div>
+            <div class="detail-grid-value mono-cell">{{ event.endpoint if event.endpoint not in mv else 'Not Available' }}</div>
+        </div>
+        <div class="col-md-4">
+            <div class="detail-grid-label">Process / User-Agent</div>
+            <div class="detail-grid-value small">{{ event.user_agent if event.user_agent not in mv else 'Not Available' }}</div>
+        </div>
+
+        <div class="col-12">
+            <div class="detail-grid-label">Event Description</div>
+            <div class="p-3 rounded border" style="background-color: #0b111c; border-color: #1e293b !important;">
+                {{ event.details or 'No additional description recorded.' }}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- RELATED RULE-BASED ALERTS -->
+<div class="soc-card">
+    <h6 class="fw-bold text-danger mb-3"><i class="bi bi-exclamation-octagon me-2"></i>Related Rule-Based Alerts (Same Data Origin)</h6>
+    {% if event.related_alerts %}
+        <div class="table-responsive">
+            <table class="soc-table">
+                <thead>
+                    <tr>
+                        <th>Rule ID</th>
+                        <th>Alert Name</th>
+                        <th>Severity</th>
+                        <th>Status</th>
+                        <th>Timestamp</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in event.related_alerts %}
+                        <tr>
+                            <td class="mono-cell">{{ a.rule_id or 'N/A' }}</td>
+                            <td class="fw-semibold text-white">{{ a.alert_name }}</td>
+                            <td>
+                                {% if a.risk_level == 'CRITICAL' %}
+                                    <span class="badge badge-risk-critical">CRITICAL</span>
+                                {% elif a.risk_level == 'HIGH' %}
+                                    <span class="badge badge-risk-high">HIGH</span>
+                                {% elif a.risk_level == 'MEDIUM' %}
+                                    <span class="badge badge-risk-medium">MEDIUM</span>
+                                {% else %}
+                                    <span class="badge badge-risk-low">LOW</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ a.status }}</td>
+                            <td class="mono-cell" style="font-size: 0.75rem;">{{ a.timestamp }}</td>
+                            <td>
+                                <a href="{{ url_for('alert_detail', alert_id=a.id) }}" class="btn btn-sm btn-soc-cyan py-0 px-2" style="font-size: 0.72rem;">
+                                    Investigate
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="text-muted small">No rule-based alerts are currently associated with this event.</div>
+    {% endif %}
+</div>
+{% endblock %}

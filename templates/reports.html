@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% block title %}Mini SOC - Report Center{% endblock %}
+
+{% block content %}
+<!-- HEADER CARD -->
+<div class="soc-card mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h5 class="fw-bold text-white mb-1"><i class="bi bi-file-earmark-bar-graph-fill text-info me-2"></i>SOC Report Center</h5>
+            <div class="text-muted small">
+                Export clearly labeled <b>REAL WINDOWS DATA</b>, <b>APP AUTH DATA</b>, or <b>DEMO DATA</b> reports in PDF and CSV formats. Includes generation timestamp, date range, event counts, alert severity, and detection reasons.
+            </div>
+        </div>
+        <span class="badge bg-dark border border-secondary text-info">
+            PDF &amp; CSV Export
+        </span>
+    </div>
+</div>
+
+<!-- REPORT CONFIGURATION FORM -->
+<div class="soc-card mb-4">
+    <h6 class="fw-bold text-white mb-3"><i class="bi bi-sliders text-info me-2"></i>Configure Report Scope &amp; Filters</h6>
+    <form id="reportConfigForm" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="detail-grid-label">Data Origin Label</label>
+            <select id="repOrigin" class="form-select form-select-soc">
+                <option value="REAL" {% if data_origin == 'REAL' %}selected{% endif %}>Real Windows Security Logs Only</option>
+                <option value="LIVE" {% if data_origin == 'LIVE' %}selected{% endif %}>Real Mode (Windows + App Auth, No Demo)</option>
+                <option value="APP" {% if data_origin == 'APP' %}selected{% endif %}>Mini SOC App Auth Logs Only</option>
+                <option value="DEMO" {% if data_origin == 'DEMO' %}selected{% endif %}>Demo Data Only (Synthetic RFC 5737)</option>
+                <option value="ALL" {% if data_origin == 'ALL' %}selected{% endif %}>All Data (Individually Labeled)</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="detail-grid-label">From Date (optional)</label>
+            <input type="date" id="repStartDate" class="form-control form-control-soc">
+        </div>
+        <div class="col-md-3">
+            <label class="detail-grid-label">To Date (optional)</label>
+            <input type="date" id="repEndDate" class="form-control form-control-soc">
+        </div>
+        <div class="col-md-2">
+            <label class="detail-grid-label">Severity</label>
+            <select id="repSeverity" class="form-select form-select-soc">
+                <option value="">All Severities</option>
+                <option value="CRITICAL">CRITICAL</option>
+                <option value="HIGH">HIGH</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="LOW">LOW</option>
+            </select>
+        </div>
+    </form>
+</div>
+
+<!-- EXPORT CARDS -->
+<div class="row g-4 mb-4">
+    <!-- PDF Report -->
+    <div class="col-lg-4 col-md-6">
+        <div class="soc-card border-indicator-cyan d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="p-3 rounded" style="background: rgba(6, 182, 212, 0.15); color: #06b6d4; font-size: 1.8rem;">
+                        <i class="bi bi-file-earmark-pdf-fill"></i>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold text-white mb-1">SOC PDF Report</h6>
+                        <span class="badge bg-primary text-light" style="font-size: 0.65rem;">Real / Demo Labeled Banner</span>
+                    </div>
+                </div>
+                <p class="text-muted small">
+                    Formal printable PDF with Real/Demo classification banner, generation timestamp, date range, severity breakdown, collector status, alerts with detection reasons, and matching event log sample.
+                </p>
+            </div>
+            <div class="pt-3 border-top border-dark">
+                <button type="button" class="btn btn-soc-cyan w-100 py-2" onclick="downloadReport('pdf')">
+                    <i class="bi bi-file-earmark-arrow-down me-1"></i> Download PDF Report
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Events CSV -->
+    <div class="col-lg-4 col-md-6">
+        <div class="soc-card border-indicator-purple d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="p-3 rounded" style="background: rgba(139, 92, 246, 0.15); color: #a78bfa; font-size: 1.8rem;">
+                        <i class="bi bi-filetype-csv"></i>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold text-white mb-1">Security Events CSV</h6>
+                        <span class="badge bg-secondary text-light" style="font-size: 0.65rem;">4624 / 4625 / 4634 Fields</span>
+                    </div>
+                </div>
+                <p class="text-muted small">
+                    Exports filtered event rows including Timestamp, Collection Timestamp, Data Origin, Windows Event ID, Record ID, Username, Logon Type, Source IP, Workstation, Severity, and Details.
+                </p>
+            </div>
+            <div class="pt-3 border-top border-dark">
+                <button type="button" class="btn btn-soc-secondary w-100 py-2 text-white" onclick="downloadReport('events_csv')">
+                    <i class="bi bi-download me-1"></i> Download Events CSV
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alerts CSV -->
+    <div class="col-lg-4 col-md-6">
+        <div class="soc-card border-indicator-red d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="p-3 rounded" style="background: rgba(239, 68, 68, 0.15); color: #f87171; font-size: 1.8rem;">
+                        <i class="bi bi-shield-x"></i>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold text-white mb-1">Rule-Based Alerts CSV</h6>
+                        <span class="badge bg-danger text-light" style="font-size: 0.65rem;">Evidence &amp; Triage Notes</span>
+                    </div>
+                </div>
+                <p class="text-muted small">
+                    Exports generated rule-based alerts with Data Origin, Rule ID, Severity, Source IP, Detection Reason, Factual Evidence, Investigation Notes, and Resolution Stamp.
+                </p>
+            </div>
+            <div class="pt-3 border-top border-dark">
+                <button type="button" class="btn btn-soc-secondary w-100 py-2 text-white" onclick="downloadReport('alerts_csv')">
+                    <i class="bi bi-download me-1"></i> Download Alerts CSV
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ORIGIN BREAKDOWN SNAPSHOT -->
+<div class="soc-card">
+    <div class="fw-bold text-white mb-3">
+        <i class="bi bi-clipboard2-data text-info me-2"></i>Current Database Record Counts (Verified, Never Mixed)
+    </div>
+    <div class="row g-3">
+        <div class="col-sm-3">
+            <div class="p-3 rounded bg-dark border border-success text-center">
+                <div class="text-muted small">REAL WINDOWS LOGS</div>
+                <div class="fs-4 fw-bold text-success">{{ stats.real_events_total }}</div>
+            </div>
+        </div>
+        <div class="col-sm-3">
+            <div class="p-3 rounded bg-dark border border-primary text-center">
+                <div class="text-muted small">APP AUTH LOGS</div>
+                <div class="fs-4 fw-bold text-info">{{ stats.app_events_total }}</div>
+            </div>
+        </div>
+        <div class="col-sm-3">
+            <div class="p-3 rounded bg-dark border border-warning text-center">
+                <div class="text-muted small">DEMO DATA (SYNTHETIC)</div>
+                <div class="fs-4 fw-bold text-warning">{{ stats.demo_events_total }}</div>
+            </div>
+        </div>
+        <div class="col-sm-3">
+            <div class="p-3 rounded bg-dark border border-secondary text-center">
+                <div class="text-muted small">ACTIVE MODE ALERTS</div>
+                <div class="fs-4 fw-bold text-danger">{{ stats.active_alerts }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function downloadReport(kind) {
+    const origin = document.getElementById('repOrigin').value;
+    const startDate = document.getElementById('repStartDate').value;
+    const endDate = document.getElementById('repEndDate').value;
+    const severity = document.getElementById('repSeverity').value;
+
+    const params = new URLSearchParams();
+    if (origin) params.append('data_origin', origin);
+    if (startDate) params.append('start_date', startDate);
+    if (endDate) params.append('end_date', endDate);
+    if (severity) params.append('risk_level', severity);
+
+    let baseUrl = '/reports/export/pdf';
+    if (kind === 'events_csv') baseUrl = '/reports/export/csv/events';
+    if (kind === 'alerts_csv') baseUrl = '/reports/export/csv/alerts';
+
+    window.location.href = `${baseUrl}?${params.toString()}`;
+}
+</script>
+{% endblock %}

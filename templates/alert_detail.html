@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}Mini SOC - Investigate Alert #{{ alert.id }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <a href="{{ url_for('alerts') }}" class="btn btn-sm btn-soc-secondary me-2">
+            <i class="bi bi-arrow-left"></i> Back to Alerts
+        </a>
+        <span class="fw-bold text-white fs-5 align-middle">Alert Investigation #{{ alert.id }}</span>
+        {% if alert.data_origin == 'REAL' %}
+            <span class="badge badge-origin-real ms-2">REAL WINDOWS DATA</span>
+        {% elif alert.data_origin == 'APP' %}
+            <span class="badge badge-origin-app ms-2">APP AUTH LOG</span>
+        {% else %}
+            <span class="badge badge-origin-demo ms-2">DEMO DATA (SYNTHETIC)</span>
+        {% endif %}
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        {% if alert.risk_level == 'CRITICAL' %}
+            <span class="badge badge-risk-critical fs-6">CRITICAL</span>
+        {% elif alert.risk_level == 'HIGH' %}
+            <span class="badge badge-risk-high fs-6">HIGH</span>
+        {% elif alert.risk_level == 'MEDIUM' %}
+            <span class="badge badge-risk-medium fs-6">MEDIUM</span>
+        {% else %}
+            <span class="badge badge-risk-low fs-6">LOW</span>
+        {% endif %}
+        {% if alert.status == 'OPEN' %}
+            <span class="badge badge-status-open fs-6">OPEN</span>
+        {% elif alert.status == 'INVESTIGATING' %}
+            <span class="badge badge-status-investigating fs-6">INVESTIGATING</span>
+        {% else %}
+            <span class="badge badge-status-resolved fs-6">RESOLVED</span>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ALERT OVERVIEW & REASON -->
+<div class="soc-card mb-4">
+    <h5 class="fw-bold text-white mb-2">{{ alert.alert_name }}</h5>
+    <div class="p-2 px-3 rounded mb-3 small" style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35); color: #fde68a;">
+        <i class="bi bi-shield-exclamation me-1"></i>
+        This alert reflects a transparent rule match indicating <b>potential suspicious activity</b>. Verify evidence with the user or host owner before taking disruptive actions.
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-3">
+            <div class="detail-grid-label">Detection Rule</div>
+            <div class="detail-grid-value mono-cell text-info">{{ alert.rule_id or 'LEGACY' }}</div>
+            {% if rule_info %}
+                <div class="text-muted small">{{ rule_info.name }}</div>
+            {% endif %}
+        </div>
+        <div class="col-md-3">
+            <div class="detail-grid-label">Source IP</div>
+            <div class="detail-grid-value mono-cell text-info">
+                {{ alert.source_ip }}
+                <span class="badge {{ alert.ip_info.badge_class }} ms-1" style="font-size: 0.62rem;">{{ alert.ip_info.category }}</span>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="detail-grid-label">Affected Username(s)</div>
+            <div class="detail-grid-value">{{ alert.username or 'Not recorded' }}</div>
+        </div>
+        <div class="col-md-3">
+            <div class="detail-grid-label">Alert Timestamp</div>
+            <div class="detail-grid-value mono-cell">{{ alert.timestamp }}</div>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <div class="detail-grid-label">Why This Alert Was Generated</div>
+        <div class="p-3 rounded border" style="background-color: #0b111c; border-color: #1e293b !important;">
+            {{ alert.reason }}
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <div class="detail-grid-label">Factual Evidence Summary</div>
+        <div class="p-3 rounded border mono-cell" style="background-color: #0b111c; border-color: #1e293b !important;">
+            {{ alert.evidence or 'No additional structured evidence summary recorded.' }}
+        </div>
+    </div>
+
+    <div>
+        <div class="detail-grid-label">Recommended Defensive Review Steps</div>
+        <div class="p-3 rounded border" style="background-color: rgba(6, 182, 212, 0.06); border-color: rgba(6, 182, 212, 0.25) !important;">
+            <i class="bi bi-shield-check text-info me-1"></i> {{ alert.recommended_action }}
+        </div>
+    </div>
+</div>
+
+<!-- INVESTIGATION & RESOLUTION WORKFLOW -->
+<div class="soc-card mb-4">
+    <h6 class="fw-bold text-info mb-3"><i class="bi bi-journal-check me-2"></i>Analyst Investigation &amp; Resolution Workflow</h6>
+
+    {% if alert.investigation_notes %}
+        <div class="mb-3">
+            <div class="detail-grid-label">Recorded Investigation History</div>
+            <pre class="p-3 rounded border text-light mb-0" style="background-color: #0b111c; border-color: #1e293b !important; font-family: var(--soc-font-mono); font-size: 0.78rem; white-space: pre-wrap;">{{ alert.investigation_notes }}</pre>
+        </div>
+    {% endif %}
+
+    {% if alert.resolved_at %}
+        <div class="mb-3 small text-success">
+            <i class="bi bi-patch-check-fill"></i> Resolved by <b>{{ alert.resolved_by or 'admin' }}</b> at <b>{{ alert.resolved_at }}</b>
+        </div>
+    {% endif %}
+
+    <div class="mb-3">
+        <label class="detail-grid-label" for="investigationNotesInput">Add Analyst Investigation Note</label>
+        <textarea id="investigationNotesInput" class="form-control form-control-soc" rows="3" placeholder="Document verification steps (e.g., confirmed with user, checked workstation, benign typo, or escalated)..."></textarea>
+    </div>
+
+    <div class="d-flex gap-2 flex-wrap">
+        <button class="btn btn-sm btn-outline-info" onclick="updateAlertWorkflow({{ alert.id }}, 'INVESTIGATING')">
+            <i class="bi bi-search"></i> Mark Investigating
+        </button>
+        <button class="btn btn-sm btn-soc-success" onclick="updateAlertWorkflow({{ alert.id }}, 'RESOLVED')">
+            <i class="bi bi-check2-circle"></i> Resolve Alert
+        </button>
+        <button class="btn btn-sm btn-soc-secondary" onclick="updateAlertWorkflow({{ alert.id }}, 'OPEN')">
+            <i class="bi bi-arrow-counterclockwise"></i> Re-open Alert
+        </button>
+    </div>
+</div>
+
+<!-- LINKED EVIDENCE EVENTS -->
+<div class="soc-card">
+    <h6 class="fw-bold text-white mb-3">
+        <i class="bi bi-link-45deg text-info me-1"></i>Linked Evidence Events ({{ alert.evidence_events|length }})
+    </h6>
+    {% if alert.evidence_events %}
+        <div class="table-responsive">
+            <table class="soc-table">
+                <thead>
+                    <tr>
+                        <th># ID</th>
+                        <th>Timestamp</th>
+                        <th>Evt ID</th>
+                        <th>Username</th>
+                        <th>Source IP</th>
+                        <th>Type / Status</th>
+                        <th>Details</th>
+                        <th>Inspect</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ev in alert.evidence_events %}
+                        <tr>
+                            <td class="mono-cell text-muted">#{{ ev.id }}</td>
+                            <td class="mono-cell" style="font-size: 0.74rem; white-space: nowrap;">{{ ev.timestamp }}</td>
+                            <td class="mono-cell">{{ ev.event_id if ev.event_id else 'Not Available' }}</td>
+                            <td class="small text-info">{{ ev.username if ev.username not in ('', '—', '-', 'Unknown', 'N/A', 'Not Available', 'None', None) else 'Not Available' }}</td>
+                            <td class="mono-cell">{{ ev.source_ip if ev.source_ip not in ('', '—', '-', 'Local / N/A', 'N/A', 'Not Available', 'None', None) else 'Not Available' }}</td>
+                            <td class="small">{{ ev.event_type }} / <b>{{ ev.status }}</b></td>
+                            <td class="small text-muted">{{ ev.details }}</td>
+                            <td>
+                                <a href="{{ url_for('event_detail', event_id=ev.id) }}" class="btn btn-sm btn-soc-secondary py-0 px-2" style="font-size: 0.72rem;">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="text-muted small">No linked event records found.</div>
+    {% endif %}
+</div>
+{% endblock %}

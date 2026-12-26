@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+
+{% block title %}Mini SOC - Security Event Monitoring{% endblock %}
+
+{% block content %}
+<!-- FILTER & SEARCH BAR -->
+<div class="soc-card mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div class="fw-bold text-white">
+            <i class="bi bi-funnel text-info me-2"></i>Security Event Search &amp; Filtering
+        </div>
+        <span class="badge bg-dark border border-secondary text-info" id="eventsCountBadge">
+            Found: {{ total_count }} Events (Showing {{ events|length }})
+        </span>
+    </div>
+
+    <form method="GET" action="{{ url_for('events') }}" id="eventsFilterForm" class="row g-2 align-items-end">
+        <!-- Keyword Search -->
+        <div class="col-md-3">
+            <label class="detail-grid-label">Keyword</label>
+            <input type="text" name="search" id="eventSearchInput" value="{{ search }}" class="form-control form-control-soc" placeholder="IP, details, workstation, ID...">
+        </div>
+
+        <!-- Username -->
+        <div class="col-md-2">
+            <label class="detail-grid-label">Username</label>
+            <input type="text" name="username" id="eventUsernameInput" value="{{ username }}" class="form-control form-control-soc" placeholder="e.g. admin">
+        </div>
+
+        <!-- Event ID -->
+        <div class="col-md-2">
+            <label class="detail-grid-label">Windows Event ID</label>
+            <select name="event_id" id="eventIdFilter" class="form-select form-select-soc">
+                <option value="">All Event IDs</option>
+                <option value="4624" {% if event_id == '4624' %}selected{% endif %}>4624 (Success Logon)</option>
+                <option value="4625" {% if event_id == '4625' %}selected{% endif %}>4625 (Failed Logon)</option>
+                <option value="4634" {% if event_id == '4634' %}selected{% endif %}>4634 (Logoff)</option>
+            </select>
+        </div>
+
+        <!-- Severity -->
+        <div class="col-md-2">
+            <label class="detail-grid-label">Severity</label>
+            <select name="risk_level" id="eventRiskFilter" class="form-select form-select-soc">
+                <option value="">All Severities</option>
+                <option value="CRITICAL" {% if risk_level|upper == 'CRITICAL' %}selected{% endif %}>CRITICAL</option>
+                <option value="HIGH" {% if risk_level|upper == 'HIGH' %}selected{% endif %}>HIGH</option>
+                <option value="MEDIUM" {% if risk_level|upper == 'MEDIUM' %}selected{% endif %}>MEDIUM</option>
+                <option value="LOW" {% if risk_level|upper == 'LOW' %}selected{% endif %}>LOW</option>
+            </select>
+        </div>
+
+        <!-- Data Origin -->
+        <div class="col-md-3">
+            <label class="detail-grid-label">Data Origin</label>
+            <select name="data_origin" id="eventOriginFilter" class="form-select form-select-soc">
+                <option value="LIVE" {% if data_origin == 'LIVE' %}selected{% endif %}>Real Mode (Windows + App Auth)</option>
+                <option value="REAL" {% if data_origin == 'REAL' %}selected{% endif %}>Real Windows Logs Only</option>
+                <option value="APP" {% if data_origin == 'APP' %}selected{% endif %}>Mini SOC App Auth Only</option>
+                <option value="DEMO" {% if data_origin == 'DEMO' %}selected{% endif %}>Demo Data Only (Synthetic)</option>
+                <option value="ALL" {% if data_origin == 'ALL' %}selected{% endif %}>All Origins (Individually Labeled)</option>
+            </select>
+        </div>
+
+        <!-- Date Start -->
+        <div class="col-md-2">
+            <label class="detail-grid-label">From Date</label>
+            <input type="date" name="start_date" id="eventStartDate" value="{{ start_date }}" class="form-control form-control-soc">
+        </div>
+
+        <!-- Date End -->
+        <div class="col-md-2">
+            <label class="detail-grid-label">To Date</label>
+            <input type="date" name="end_date" id="eventEndDate" value="{{ end_date }}" class="form-control form-control-soc">
+        </div>
+
+        <!-- Event Type -->
+        <div class="col-md-3">
+            <label class="detail-grid-label">Event Type</label>
+            <select name="event_type" id="eventTypeFilter" class="form-select form-select-soc">
+                <option value="">All Event Types</option>
+                <option value="SUCCESSFUL_LOGIN" {% if event_type|upper == 'SUCCESSFUL_LOGIN' %}selected{% endif %}>SUCCESSFUL_LOGIN</option>
+                <option value="FAILED_LOGIN" {% if event_type|upper == 'FAILED_LOGIN' %}selected{% endif %}>FAILED_LOGIN</option>
+                <option value="LOGOFF" {% if event_type|upper == 'LOGOFF' %}selected{% endif %}>LOGOFF</option>
+                <option value="RESTRICTED_ACCESS" {% if event_type|upper == 'RESTRICTED_ACCESS' %}selected{% endif %}>RESTRICTED_ACCESS</option>
+                <option value="UNAUTHORIZED_ACCESS" {% if event_type|upper == 'UNAUTHORIZED_ACCESS' %}selected{% endif %}>UNAUTHORIZED_ACCESS</option>
+                <option value="SUSPICIOUS_LOGIN" {% if event_type|upper == 'SUSPICIOUS_LOGIN' %}selected{% endif %}>SUSPICIOUS_LOGIN</option>
+                <option value="PORT_PROBE" {% if event_type|upper == 'PORT_PROBE' %}selected{% endif %}>PORT_PROBE</option>
+            </select>
+        </div>
+
+        <!-- Status -->
+        <div class="col-md-3">
+            <label class="detail-grid-label">Status</label>
+            <select name="status" id="eventStatusFilter" class="form-select form-select-soc">
+                <option value="">All Statuses</option>
+                <option value="SUCCESS" {% if status|upper == 'SUCCESS' %}selected{% endif %}>SUCCESS</option>
+                <option value="FAILED" {% if status|upper == 'FAILED' %}selected{% endif %}>FAILED</option>
+                <option value="LOGOFF" {% if status|upper == 'LOGOFF' %}selected{% endif %}>LOGOFF</option>
+                <option value="BLOCKED" {% if status|upper == 'BLOCKED' %}selected{% endif %}>BLOCKED</option>
+                <option value="WARNING" {% if status|upper == 'WARNING' %}selected{% endif %}>WARNING</option>
+            </select>
+        </div>
+
+        <!-- Buttons -->
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-soc-cyan flex-fill">
+                <i class="bi bi-search"></i> Apply
+            </button>
+            <a href="{{ url_for('events') }}" class="btn btn-soc-secondary" title="Reset Filters">
+                <i class="bi bi-arrow-counterclockwise"></i>
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- SECURITY EVENTS TABLE CARD -->
+<div class="soc-card">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div class="fw-bold text-white">
+            <i class="bi bi-list-columns-reverse text-info me-2"></i>Security Event Records
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-sm btn-soc-success" onclick="collectWindowsLogs(this)">
+                <i class="bi bi-windows"></i> Collect Windows Logs
+            </button>
+            <a href="{{ url_for('export_events_csv', risk_level=risk_level, event_type=event_type, status=status, search=search, username=username, event_id=event_id, start_date=start_date, end_date=end_date, data_origin=data_origin) }}" class="btn btn-sm btn-outline-info">
+                <i class="bi bi-file-earmark-spreadsheet"></i> Export Filtered CSV
+            </a>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="soc-table" id="eventsMainTable">
+            <thead>
+                <tr>
+                    <th># ID</th>
+                    <th>Timestamp</th>
+                    <th>Evt ID</th>
+                    <th>Username</th>
+                    <th>Source IP</th>
+                    <th>Event Type</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Description / Source</th>
+                    <th>Origin</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody id="eventsTableBody">
+                {% for ev in events %}
+                    {% set missing_vals = ('', '—', '-', 'N/A', 'Local / N/A', 'Not Available', 'Unknown', 'None', None) %}
+                    <tr id="event-row-{{ ev.id }}"
+                        data-risk="{{ ev.risk_level }}"
+                        data-type="{{ ev.event_type }}"
+                        data-status="{{ ev.status }}"
+                        data-ip="{{ ev.source_ip }}"
+                        data-user="{{ ev.username if ev.username not in missing_vals else 'Not Available' }}">
+                        <td class="mono-cell text-muted">#{{ ev.id }}</td>
+                        <td class="mono-cell" style="font-size: 0.75rem; white-space: nowrap;">{{ ev.timestamp or 'Not Available' }}</td>
+                        <td class="mono-cell" style="white-space: nowrap;">
+                            {% if ev.event_id %}
+                                <span class="badge bg-dark border border-secondary text-light" style="font-size: 0.68rem;">{{ ev.event_id }}</span>
+                            {% else %}
+                                <span class="soc-na-value">Not Available</span>
+                            {% endif %}
+                        </td>
+                        <td style="white-space: nowrap;">
+                            {% if ev.username not in missing_vals %}
+                                <span class="badge bg-dark border border-secondary text-info" style="font-size: 0.72rem;">
+                                    <i class="bi bi-person-fill me-1"></i>{{ ev.username }}
+                                </span>
+                            {% else %}
+                                <span class="soc-na-value">Not Available</span>
+                            {% endif %}
+                        </td>
+                        <td class="mono-cell" style="font-size: 0.76rem; white-space: nowrap;">
+                            {% if ev.source_ip not in missing_vals %}
+                                <span class="fw-bold text-info">{{ ev.source_ip }}</span>
+                            {% else %}
+                                <span class="soc-na-value">Not Available</span>
+                            {% endif %}
+                        </td>
+                        <td class="small fw-semibold text-white" style="white-space: nowrap;">{{ ev.event_type or 'Not Available' }}</td>
+                        <td style="white-space: nowrap;">
+                            {% if ev.risk_level == 'CRITICAL' %}
+                                <span class="badge badge-risk-critical">CRITICAL</span>
+                            {% elif ev.risk_level == 'HIGH' %}
+                                <span class="badge badge-risk-high">HIGH</span>
+                            {% elif ev.risk_level == 'MEDIUM' %}
+                                <span class="badge badge-risk-medium">MEDIUM</span>
+                            {% else %}
+                                <span class="badge badge-risk-low">LOW</span>
+                            {% endif %}
+                        </td>
+                        <td style="white-space: nowrap;">
+                            {% if ev.status == 'BLOCKED' %}
+                                <span class="badge bg-danger text-white py-1 px-2" style="font-size: 0.68rem;">BLOCKED</span>
+                            {% elif ev.status == 'FAILED' %}
+                                <span class="badge bg-warning text-dark py-1 px-2" style="font-size: 0.68rem;">FAILED</span>
+                            {% elif ev.status == 'SUCCESS' %}
+                                <span class="badge bg-success text-white py-1 px-2" style="font-size: 0.68rem;">SUCCESS</span>
+                            {% elif ev.status == 'LOGOFF' %}
+                                <span class="badge bg-info text-dark py-1 px-2" style="font-size: 0.68rem;">LOGOFF</span>
+                            {% else %}
+                                <span class="badge bg-secondary text-white py-1 px-2" style="font-size: 0.68rem;">{{ ev.status or 'Not Available' }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="event-details-cell">
+                            <div class="text-light small">{{ ev.details or 'Not Available' }}</div>
+                            <div class="text-muted mt-1" style="font-size: 0.7rem; font-family: var(--soc-font-mono);">
+                                {{ ev.source or 'Not Available' }}
+                                &bull; WS: {% if ev.workstation not in missing_vals %}{{ ev.workstation }}{% else %}<span class="soc-na-value">Not Available</span>{% endif %}
+                                {% if ev.logon_type not in missing_vals %} &bull; {{ ev.logon_type }}{% endif %}
+                            </div>
+                        </td>
+                        <td style="white-space: nowrap;">
+                            {% if ev.data_origin == 'REAL' %}
+                                <span class="badge badge-origin-real">REAL</span>
+                            {% elif ev.data_origin == 'APP' %}
+                                <span class="badge badge-origin-app">APP</span>
+                            {% else %}
+                                <span class="badge badge-origin-demo">DEMO</span>
+                            {% endif %}
+                        </td>
+                        <td style="white-space: nowrap;">
+                            <a href="{{ url_for('event_detail', event_id=ev.id) }}" class="btn btn-sm btn-soc-secondary py-1 px-2" style="font-size: 0.72rem;" title="Inspect Event Details">
+                                <i class="bi bi-eye"></i> View
+                            </a>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr id="noEventsRow">
+                        <td colspan="11" class="text-center text-muted py-5">
+                            <i class="bi bi-inbox fs-2 text-secondary d-block mb-2"></i>
+                            <div class="fw-semibold text-white">No events found</div>
+                            <div class="small text-muted mt-1">
+                                No security events matched the selected filters and data origin (<b>{{ data_origin }}</b>).
+                                No placeholder records were invented.
+                            </div>
+                            <div class="mt-3 d-flex justify-content-center gap-2">
+                                <a href="{{ url_for('events', data_origin='ALL') }}" class="btn btn-sm btn-soc-secondary">
+                                    View All Labeled Origins
+                                </a>
+                                <button class="btn btn-sm btn-soc-success" onclick="collectWindowsLogs(this)">
+                                    <i class="bi bi-windows"></i> Collect Windows Logs
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
